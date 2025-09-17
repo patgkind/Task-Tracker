@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Tracker</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: auto; background: #f9f9f9; }
+  .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+  h2 { text-align: center; margin-bottom: 20px; }
+  select { width: 100%; padding: 8px; margin-bottom: 20px; box-sizing: border-box; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px; border-bottom: 1px solid #ccc; text-align: left; }
+  input[type="checkbox"] { transform: scale(1.2); }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Task Tracker</h2>
+  <label for="user-select">Select Name:</label>
+  <select id="user-select"><option>Loading...</option></select>
+
+  <table id="task-table">
+    <thead id="task-head"></thead>
+    <tbody id="task-body"></tbody>
+  </table>
+</div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyrUxeqwCCABoxd3BIGkGt62WHacAXh9fb2Ikr5iM5eDthqdtgCTclxfKBwNP_v_Dz3KQ/exec';
+let trackerData = [];
+
+// Load tracker data from Apps Script
+async function loadData() {
+  try {
+    const res = await fetch(SCRIPT_URL);
+    trackerData = await res.json();
+    populateForm(trackerData);
+  } catch(err) {
+    alert('Failed to load data from tracker: ' + err);
+  }
+}
+
+// Populate the form UI
+function populateForm(data) {
+  const userSelect = document.getElementById('user-select');
+  userSelect.innerHTML = '<option value="">-- Select Name --</option>';
+  
+  const headers = data[0].slice(1); // Task names
+  const taskHead = document.getElementById('task-head');
+  taskHead.innerHTML = '<tr><th>Task</th><th>Status</th></tr>';
+
+  const taskBody = document.getElementById('task-body');
+  taskBody.innerHTML = '';
+
+  // Populate dropdown
+  data.slice(1).forEach(row => {
+    const user = row[0];
+    const option = document.createElement('option');
+    option.value = user;
+    option.textContent = user;
+    userSelect.appendChild(option);
+  });
+
+  // When user selected
+  userSelect.addEventListener('change', () => {
+    const selectedUser = userSelect.value;
+    taskBody.innerHTML = '';
+    if(!selectedUser) return;
+
+    const userRow = data.find(r => r[0] === selectedUser);
+    headers.forEach((task, i) => {
+      const tr = document.createElement('tr');
+
+      const tdTask = document.createElement('td');
+      tdTask.textContent = task;
+
+      const tdStatus = document.createElement('td');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = !!userRow[i + 1];
+
+      checkbox.addEventListener('change', async () => {
+        try {
+          await fetch(`${SCRIPT_URL}?user=${encodeURIComponent(selectedUser)}&task=${encodeURIComponent(task)}&checked=${checkbox.checked}`);
+          userRow[i + 1] = checkbox.checked; // update local copy
+        } catch(err) {
+          alert('Failed to update sheet: ' + err);
+          checkbox.checked = !checkbox.checked; // revert
+        }
+      });
+
+      tdStatus.appendChild(checkbox);
+      tr.appendChild(tdTask);
+      tr.appendChild(tdStatus);
+      taskBody.appendChild(tr);
+    });
+  });
+}
+
+// Initialize
+window.onload = loadData;
+</script>
+
+</body>
+</html>
