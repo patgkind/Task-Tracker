@@ -9,15 +9,17 @@
   .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
   h2 { text-align: center; margin-bottom: 20px; }
   select { width: 100%; padding: 8px; margin-bottom: 20px; box-sizing: border-box; }
-  table { width: 100%; border-collapse: collapse; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
   th, td { padding: 8px; border-bottom: 1px solid #ccc; text-align: left; }
   input[type="checkbox"] { transform: scale(1.2); }
+  button { padding: 10px 15px; width: 100%; font-size: 16px; }
 </style>
 </head>
 <body>
 
 <div class="card">
   <h2>Task Tracker</h2>
+
   <label for="user-select">Select Name:</label>
   <select id="user-select"><option>Loading...</option></select>
 
@@ -25,25 +27,28 @@
     <thead id="task-head"></thead>
     <tbody id="task-body"></tbody>
   </table>
+
+  <button id="save-btn">Save</button>
 </div>
 
 <script>
-// Load tracker data from Apps Script
+let trackerData = [];
+let checkboxElems = [];
+
 function loadData() {
   google.script.run.withSuccessHandler(populateForm).getTrackerData();
 }
 
-let trackerData = [];
-
 function populateForm(data) {
-  trackerData = data; // store locally
+  trackerData = data;
   const userSelect = document.getElementById('user-select');
   userSelect.innerHTML = '<option value="">-- Select Name --</option>';
 
-  const headers = data[0].slice(1); // task names
+  const headers = data[0].slice(1);
   const taskHead = document.getElementById('task-head');
   taskHead.innerHTML = '<tr><th>Task</th><th>Status</th></tr>';
 
+  checkboxElems = [];
   const taskBody = document.getElementById('task-body');
   taskBody.innerHTML = '';
 
@@ -58,6 +63,7 @@ function populateForm(data) {
   userSelect.addEventListener('change', () => {
     const selectedUser = userSelect.value;
     taskBody.innerHTML = '';
+    checkboxElems = [];
     if(!selectedUser) return;
 
     const userRow = trackerData.find(r => r[0] === selectedUser);
@@ -72,18 +78,25 @@ function populateForm(data) {
       checkbox.type = 'checkbox';
       checkbox.checked = !!userRow[i + 1];
 
-      checkbox.addEventListener('change', () => {
-        google.script.run.updateCheckbox(selectedUser, task, checkbox.checked);
-        userRow[i + 1] = checkbox.checked; // update local
-      });
-
       tdStatus.appendChild(checkbox);
       tr.appendChild(tdTask);
       tr.appendChild(tdStatus);
       taskBody.appendChild(tr);
+      checkboxElems.push(checkbox);
     });
   });
 }
+
+// Save button
+document.getElementById('save-btn').addEventListener('click', () => {
+  const selectedUser = document.getElementById('user-select').value;
+  if(!selectedUser) return alert('Select a user first');
+
+  const values = checkboxElems.map(cb => cb.checked);
+  google.script.run.withSuccessHandler(() => {
+    alert('Saved successfully!');
+  }).saveUserData(selectedUser, values);
+});
 
 // Initialize
 window.onload = loadData;
