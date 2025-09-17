@@ -28,51 +28,42 @@
 </div>
 
 <script>
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyrUxeqwCCABoxd3BIGkGt62WHacAXh9fb2Ikr5iM5eDthqdtgCTclxfKBwNP_v_Dz3KQ/exec';
-let trackerData = [];
-
 // Load tracker data from Apps Script
-async function loadData() {
-  try {
-    const res = await fetch(SCRIPT_URL);
-    trackerData = await res.json();
-    populateForm(trackerData);
-  } catch(err) {
-    alert('Failed to load data from tracker: ' + err);
-  }
+function loadData() {
+  google.script.run.withSuccessHandler(populateForm).getTrackerData();
 }
 
-// Populate the form UI
+let trackerData = [];
+
 function populateForm(data) {
+  trackerData = data; // store locally
   const userSelect = document.getElementById('user-select');
   userSelect.innerHTML = '<option value="">-- Select Name --</option>';
-  
-  const headers = data[0].slice(1); // Task names
+
+  const headers = data[0].slice(1); // task names
   const taskHead = document.getElementById('task-head');
   taskHead.innerHTML = '<tr><th>Task</th><th>Status</th></tr>';
 
   const taskBody = document.getElementById('task-body');
   taskBody.innerHTML = '';
 
-  // Populate dropdown
+  // Populate users
   data.slice(1).forEach(row => {
-    const user = row[0];
     const option = document.createElement('option');
-    option.value = user;
-    option.textContent = user;
+    option.value = row[0];
+    option.textContent = row[0];
     userSelect.appendChild(option);
   });
 
-  // When user selected
   userSelect.addEventListener('change', () => {
     const selectedUser = userSelect.value;
     taskBody.innerHTML = '';
     if(!selectedUser) return;
 
-    const userRow = data.find(r => r[0] === selectedUser);
+    const userRow = trackerData.find(r => r[0] === selectedUser);
+
     headers.forEach((task, i) => {
       const tr = document.createElement('tr');
-
       const tdTask = document.createElement('td');
       tdTask.textContent = task;
 
@@ -81,14 +72,9 @@ function populateForm(data) {
       checkbox.type = 'checkbox';
       checkbox.checked = !!userRow[i + 1];
 
-      checkbox.addEventListener('change', async () => {
-        try {
-          await fetch(`${SCRIPT_URL}?user=${encodeURIComponent(selectedUser)}&task=${encodeURIComponent(task)}&checked=${checkbox.checked}`);
-          userRow[i + 1] = checkbox.checked; // update local copy
-        } catch(err) {
-          alert('Failed to update sheet: ' + err);
-          checkbox.checked = !checkbox.checked; // revert
-        }
+      checkbox.addEventListener('change', () => {
+        google.script.run.updateCheckbox(selectedUser, task, checkbox.checked);
+        userRow[i + 1] = checkbox.checked; // update local
       });
 
       tdStatus.appendChild(checkbox);
